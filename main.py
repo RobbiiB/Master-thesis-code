@@ -6,6 +6,9 @@ from Equipotential_Surfaces import Equipotential_surface as EqPot
 from Equipressure_Surfaces import Equipressure_surface as EqPre
 from Density_distribution import Density_distribution as DenDist
 from os import path
+from time import time
+
+from scipy.signal import argrelextrema
 
 def rth_to_xz(r,th)->tuple:
     x =r*np.sin(th)
@@ -368,102 +371,212 @@ if __name__=="__main__":
 
     #####
     # """
-    a_span:list = [0.5,0.6,0.7,0.8,0.9,1]
-    g_span:list = [0.2,0.4,0.6,0.8,1]
+    metric_names = ["Hay","Bar", "EB", "GCSV", "KS", "RN"]
 
-    metric_name:str="Hay" #metric name from ["Kerr", "Hay","Bar", "EB", "GCSV", "KS", "Zha", "RN"]
-    L_type:str = "const"
-    N:int=1000
-    gamma:float=5/3
-    max_extension:float=25 #initial maximum extension of the accretion disk
-    target_M = [30,25,20,15,10,5] #Target accretion disk mass
-    measure:str = "rest"
+    for m,metric_name in enumerate(metric_names):
 
-    # dd_kerr = DenDist(metric_name="Kerr", g_max_frac=0,a=1,L_type=L_type) #initializing the density distribution object for the kerr metric
-    dd=DenDist(metric_name=metric_name,g_max_frac=0,a=1,L_type=L_type) #initializing the density distribution object
+        a_span:list = [0.5,0.6,0.7,0.8,0.9,1]
+        g_span:list = np.linspace(0,1,40).tolist()#[0.2,0.4,0.6,0.8,1]
 
-    metric_comp_filename:str = "metric_comp_data.txt" 
+        # metric_name:str="Bar" #metric name from ["Kerr", "Hay","Bar", "EB", "GCSV", "KS", "Zha", "RN"]
+        L_type:str = "const"
+        N:int=1000
+        gamma:float=5/3
+        max_extension:float=25 #initial maximum extension of the accretion disk
+        target_M = [30,25,20,15,10,5] #Target accretion disk mass
+        measure:str = "rest"
+        r_min:float = 1.7 
+        r_max:float = 15
 
-    print("Reading %s" % metric_comp_filename)
-    try:
-        with open(metric_comp_filename, "rt") as fp:
-            comp_dict:dict = json.load(fp)
-        print("Loaded data from %s" % metric_comp_filename)
-    except:
-        print("Could not read file, starting from scratch")
-        comp_dict:dict = {}
-        comp_dict["a"] = a_span
-        comp_dict["g"] = g_span
-        comp_dict["M"] = target_M
-    
+        # dd_kerr = DenDist(metric_name="Kerr", g_max_frac=0,a=1,L_type=L_type) #initializing the density distribution object for the kerr metric
+        dd=DenDist(metric_name=metric_name,g_max_frac=0,a=1,L_type=L_type) #initializing the density distribution object
 
+        metric_comp_filename:str = "metric_comp_data.txt" 
 
-    comp_dict[metric_name]={
-        "r_cusp":[],
-        "pot_diff":[],
-        "rho_max":[] 
-        }
-
-    for i,a in enumerate(a_span):
-        # dd_kerr.update_params(a=a)
-        dd.update_params(a=a)
-
-    
-        for j,g_frac in enumerate(g_span):
-            dd.update_params(g_max_frac = g_frac)
-
-            # W_kerr,coords = dd_kerr.W_raw(N=N)
-            W,coords = dd.W_raw(N=N)
+        print("Reading %s" % metric_comp_filename)
+        try:
+            with open(metric_comp_filename, "rt") as fp:
+                comp_dict:dict = json.load(fp)
+            print("Loaded data from %s" % metric_comp_filename)
+        except:
+            print("Could not read file, starting from scratch")
+            comp_dict:dict = {}
+            comp_dict["a"] = a_span
+            comp_dict["g"] = g_span
+            comp_dict["M"] = target_M
+        
 
 
-            # r_cusp_kerr = coords[-1][np.argmax(W_kerr[-1])]
-            r_cusp = coords[-1][np.argmax(W[-1])]
-            print(np.argmax(W[-1]))
-            comp_dict[metric_name]["r_cusp"].append(r_cusp)
-            # print(np.shape((comp_dict[metric_name]["r_cusp"])))
+        comp_dict[metric_name]={
+            "r_cusp":[],
+            "pot_diff":[],
+            "rho_max":[] 
+            }
 
+        for i,a in enumerate(a_span):
+            # dd_kerr.update_params(a=a)
+            dd.update_params(a=a)
 
-            # potential_range_kerr = np.max(W_kerr[-1]) - np.min(W_kerr[-1][np.argmax(W_kerr[-1]):])
-            potential_range = np.max(W[-1]) - np.min(W[-1][np.argmax(W[-1]):])
-            comp_dict[metric_name]["pot_diff"].append(potential_range)
-            # print(len(comp_dict[metric_name]["pot_diff"]))
-            
-            for k,M in enumerate(target_M):
-                # rho_kerr,coords,_ = dd_kerr.rho_fixed_mass(target_M=M,N=N,gamma=gamma, measure="rest",W_coords=(W_kerr,coords))
-                rho,coords,_ = dd.rho_fixed_mass(target_M=M,N=N,gamma=gamma, measure="rest",W_coords=(W,coords))
-                rho_max = np.max(rho)
+            t1 = time()
+            for j,g_frac in enumerate(g_span):
                 
+                dd.update_params(g_max_frac = g_frac)
 
-                comp_dict[metric_name]["rho_max"].append(rho_max)
-                # print(len(comp_dict[metric_name]["rho_max"]))
-            
-            print(f"\t{(i*len(g_span)+j + 1)*100//(len(a_span)*len(g_span))}%")
-    
-    r_cusps = np.array(comp_dict[metric_name]["r_cusp"])
-    np.reshape(r_cusps,(len(a_span),len(g_span)))
-    comp_dict[metric_name]["r_cusp"] = r_cusps.tolist()
+                # W_kerr,coords = dd_kerr.W_raw(N=N)
 
-    pot_diff = np.array(comp_dict[metric_name]["pot_diff"])
-    np.reshape(pot_diff,(len(a_span),len(g_span)))
-    comp_dict[metric_name]["pot_diff"] = pot_diff.tolist()
-
-    rho_max = np.array(comp_dict[metric_name]["rho_max"])
-    print(rho_max)
-    np.reshape(rho_max,(len(a_span)*len(g_span),len(target_M)))
-    rho_max = rho_max.T
-    np.reshape(rho_max,(len(target_M),len(a_span),len(g_span)))
-    comp_dict[metric_name]["rho_max"] = rho_max.tolist()
-    print(rho_max)
-
-    print("Overwriting %s" % metric_comp_filename)
-    with open(metric_comp_filename, "wt") as fp:
-        json.dump(comp_dict, fp)
-    print("Done with %s" % metric_name)
-            
-
-
-
+                W,coords = dd.W_raw(N=N,r_min=r_min,r_max=r_max)
                 
+                
+                W_max_args = argrelextrema(W[-1], np.greater)
+                W_min_args = argrelextrema(W[-1], np.less)
+                # print(W_max_args[-1][-1])
+                # print(W_min_args[-1][-1])
 
+
+                # r_cusp_kerr = coords[-1][np.argmax(W_kerr[-1])]
+                r_cusp = coords[0][-1][W_max_args[-1][-1]]
+                # print(np.argmax(W[-1]))
+                comp_dict[metric_name]["r_cusp"].append(r_cusp)
+                # print(np.shape((comp_dict[metric_name]["r_cusp"])))
+
+
+                # potential_range_kerr = np.max(W_kerr[-1]) - np.min(W_kerr[-1][np.argmax(W_kerr[-1]):])
+                potential_range = W[-1][W_max_args[-1][-1]]- np.min(W[-1][W_min_args[-1][-1]])
+                comp_dict[metric_name]["pot_diff"].append(potential_range)
+                # print(len(comp_dict[metric_name]["pot_diff"]))
+                
+                
+                for k,M in enumerate(target_M):
+                    # rho_kerr,coords,_ = dd_kerr.rho_fixed_mass(target_M=M,N=N,gamma=gamma, measure="rest",W_coords=(W_kerr,coords))
+                    rho,coords,_ = dd.rho_fixed_mass(target_M=M,N=N,gamma=gamma, measure="rest")
+                    # plt.figure()
+                    # dd.plot_in_polar(data=rho,coords=coords,cmap="magma")
+                    # plt.plot()
+                    
+
+                    rho_max = np.max(rho)
+                    
+
+                    comp_dict[metric_name]["rho_max"].append(rho_max)
+                    # print(len(comp_dict[metric_name]["rho_max"]))
+                print(f"\t{(i*len(g_span)+j + 1)*100//(len(a_span)*len(g_span))}%")
+            t2 = time()
+            dt = t2-t1
+            total_est_time = dt*(len(a_span)*len(metric_names))
+            remaining_time_est = total_est_time- dt*(m*len(a_span) + i)
+
+            print("Estimated remaining time: %s seconds" % remaining_time_est)
+        
+        r_cusps = np.array(comp_dict[metric_name]["r_cusp"])
+        r_cusps = np.reshape(r_cusps,(len(a_span),len(g_span)))
+        comp_dict[metric_name]["r_cusp"] = r_cusps.tolist()
+
+        pot_diff = np.array(comp_dict[metric_name]["pot_diff"])
+        pot_diff = np.reshape(pot_diff,(len(a_span),len(g_span)))
+        comp_dict[metric_name]["pot_diff"] = pot_diff.tolist()
+
+        rho_max = np.array(comp_dict[metric_name]["rho_max"])
+        # print(rho_max)
+        rho_max = np.reshape(rho_max,(len(a_span)*len(g_span),len(target_M)))
+        rho_max = rho_max.T
+        rho_max = np.reshape(rho_max,(len(target_M),len(a_span),len(g_span)))
+        comp_dict[metric_name]["rho_max"] = rho_max.tolist()
+        # print(rho_max)
+
+        print("Overwriting %s" % metric_comp_filename)
+        with open(metric_comp_filename, "wt") as fp:
+            json.dump(comp_dict, fp)
+        print("Done with %s" % metric_name)
+        
                 
     #"""
+
+
+    ####
+    # """
+    folder_path:str= "/Users/robin/Documents/Master thesis 1"
+    metric_comp_filename:str = "metric_comp_data.txt" 
+    '/Users/robin/Documents/Master thesis 1/figs/Metric_Comps'
+    
+
+    dpi = 300
+
+    with open(metric_comp_filename, "rt") as fp:
+        comp_dict = json.load(fp)
+    
+    metric_names:list = ["Hay", "Bar", "EB", "GCSV", "KS", "RN"]
+
+
+
+    a_span:list = comp_dict["a"][:-1]
+    g_span:list = np.linspace(0,1,40).tolist()#[0.2,0.4,0.6,0.8,1]
+    # g_span:list = comp_dict["g"]
+    target_Ms:list = comp_dict["M"]
+
+
+    def color_line(i, len_a_span:int = len(a_span)):
+        r = int(255*np.sin(np.pi*i/(2*len_a_span)))
+        g = 0#255//(2*len_a_span) * (len_a_span-i)
+        b = int(255*np.cos(np.pi*i/(2*len_a_span)))
+
+        return '#%02x%02x%02x' % (r, g, b)
+
+    r_cusp_kerr = comp_dict["Kerr"]["r_cusp"]
+    pot_diff_kerr = comp_dict["Kerr"]["pot_diff"]
+    rho_max_kerr = comp_dict["Kerr"]["rho_max"]
+
+    for metric_name in metric_names:
+        
+        plt.figure()
+        for i,a in enumerate(a_span):
+            r_cusp = np.array(comp_dict[metric_name]["r_cusp"][i])/r_cusp_kerr[i][0]
+            plt.plot(g_span, r_cusp, label=f"a = {a}", color=color_line(i=i))
+        
+        png_file_path:str = path.join(folder_path,"figs","Metric_Comps",f"{metric_name}_r_cusp.png")
+        plt.legend()
+        plt.xlabel(r"$g^{*}$")
+        plt.ylabel(r"$r^{*}/r^{*}_{Kerr}$")
+        plt.savefig(dpi = dpi, fname=png_file_path)
+        # plt.show()
+        plt.close()
+        
+
+        plt.figure()
+        for i,a in enumerate(a_span):
+            pot_diff = np.array(comp_dict[metric_name]["pot_diff"][i])/pot_diff_kerr[i][0]
+            plt.plot(g_span, pot_diff, label=f"a = {a}", color=color_line(i=i))
+        
+        png_file_path:str = path.join(folder_path,"figs","Metric_Comps",f"{metric_name}_pot_diff.png")
+        plt.xlabel(r"$g^{*}$")
+        plt.ylabel(r"$\Delta W/\Delta W_{Kerr}$")
+        plt.legend()
+        plt.savefig(dpi = dpi, fname=png_file_path)
+        # plt.show()
+        plt.close()
+        
+
+        plt.figure()
+        # for j in range(len(target_Ms)):
+        for i,a in enumerate(a_span):
+            rho_max = np.array(comp_dict[metric_name]["rho_max"][0][i])/rho_max_kerr[0][i][0]
+            rho_max2 = np.array(comp_dict[metric_name]["rho_max"][-1][i])/rho_max_kerr[-1][i][0]
+            # for j in range(len(target_Ms)):
+            #     plt.plot(g_span,np.array(comp_dict[metric_name]["rho_max"][j][i])/rho_max_kerr[j][i][0], color=color_line(i=i))
+
+            plt.fill_between(g_span,rho_max,rho_max2, label=f"a = {a}", color=color_line(i=i),alpha=0.8)
+
+            # plt.plot(g_span, rho_max, color=color_line(i=i),alpha = 0.6)
+        png_file_path:str = path.join(folder_path,"figs","Metric_Comps",f"{metric_name}_rho_max.png")
+        plt.legend()
+        plt.xlabel(r"$g^{*}$")
+        plt.ylabel(r"$\hat{\rho}/\hat{\rho}_{Kerr}$")
+        plt.savefig(dpi = dpi, fname=png_file_path)
+        # plt.show()
+        plt.close()
+
+
+        
+        
+
+    # """
+    pass
