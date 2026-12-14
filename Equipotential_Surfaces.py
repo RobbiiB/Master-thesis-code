@@ -29,6 +29,45 @@ class Equipotential_surface():
             - 0.5*np.log(np.abs(2*M*r*(l-a*sin**2)**2/S - l**2 + a**2*sin**2 + r**2*sin**2)) 
         return W
     
+    
+    def find_rms(self,r_min:float=3,r_max:float=10, target_ply:int=4)->float:
+        theta=np.pi/2
+        r=np.linspace(r_min,r_max,num=1000)
+        # self.update_params(rms=r_min)
+        # W = self.W_raw(r=r,theta=theta)
+        # if np.min(np.gradient(W))<0:
+        #     raise ValueError("r_min too large")
+        # self.update_params(rms=r_max)
+        # W = self.W_raw(r=r,theta=theta)
+        # if np.min(np.gradient(W))>0:
+        #     raise ValueError("r_max too small")
+        
+
+        def binary_rms_search(r_range,target_ply:int=4,ply:int=0)->float:
+            rms = (r_range[0]+r_range[1])/2
+            print(rms)
+            if ply==target_ply:
+                return rms
+            self.update_params(rms=rms)
+            W = self.W_raw(r=r,theta=theta) 
+            # plt.figure()
+            # plt.plot(r,W)
+            # plt.axvline(rms)
+            # plt.show()    
+            if np.gradient(W)[np.argwhere(r>rms)[0]-1]>0:
+                new_range = (rms,r_range[1])
+                rms = binary_rms_search(new_range,target_ply,ply+1)
+            elif np.gradient(W)[np.argwhere(r>rms)[0]-1]<0:
+                new_range = (r_range[0],rms)
+                rms = binary_rms_search(new_range,target_ply,ply+1)
+            else:
+                return rms
+            return rms
+
+        rms = binary_rms_search((r_min,r_max),target_ply=target_ply)
+
+        return rms
+    
     def ut_up(self,r,theta):
         M = self.mass_func(r)
         S = self.Sigma(r,theta)
@@ -174,22 +213,35 @@ def rth_to_xz(r,th)->tuple:
 
 
 if __name__=="__main__":
-    eps1 = Equipotential_surface("Kerr",g_max_frac = 0.5, a=0.5, L="const") 
-    eps2 = Equipotential_surface("Kerr",g_max_frac = 0.5, a=0.6, L="const") 
-    eps3 = Equipotential_surface("Kerr",g_max_frac = 0.5, a=0.7, L="const") 
-    eps4 = Equipotential_surface("Zha",g_max_frac = 0.5, a=0.5, L="const") 
+    eps1 = Equipotential_surface("Hay",g_max_frac = 1, a=-1, L="const") 
+    # eps2 = Equipotential_surface("Kerr",g_max_frac = 0.5, a=0.6, L="const") 
+    # eps3 = Equipotential_surface("Kerr",g_max_frac = 0.5, a=0.7, L="const") 
+    # eps4 = Equipotential_surface("Zha",g_max_frac = 0.5, a=0.5, L="const") 
+    rms = eps1.find_rms(3,10,14)
+    print(rms)
 
+    eps1.update_params(rms=rms)
 
-    r= np.linspace(2.5,40,1000)
-    W1 = eps1.W(r,theta=np.pi/2)
-    W2 = eps2.W(r,theta=np.pi/2)
-    W3 = eps3.W(r,theta=np.pi/2)
-    W4 = eps4.W(r,theta=np.pi/2)
+    r= np.linspace(7,10,1000)
+    W1 = eps1.W_raw(r,theta=np.pi/2)
+    dW = np.gradient(W1)
+    ddW = np.gradient(dW)
 
+    # print(dW)
+    print(r[np.argmin(dW)])
+    # W2 = eps2.W(r,theta=np.pi/2)
+    # W3 = eps3.W(r,theta=np.pi/2)
+    # W4 = eps4.W(r,theta=np.pi/2)
+    print(ddW[np.argmin(dW)-3:np.argmin(dW)+3])
     plt.figure()
-    plt.plot(r, W1, c = "r", label=f"a = {eps1.spacetime_config.metric_name}")
-    plt.plot(r, W2, c = "g", label=f"a = {eps2.spacetime_config.metric_name}")
-    plt.plot(r, W3, c = "b", label=f"a = {eps3.spacetime_config.metric_name}")
+    # plt.plot(r, W1, c = "r", label=f"a = {eps1.spacetime_config.metric_name}")
+    # plt.plot(r,dW)
+    plt.plot(r,ddW)
+    plt.axvline(r[np.argmin(dW)])
+    plt.axhline()
+    # eps1.spacetime_config.r_ms()
+    # plt.plot(r, W2, c = "g", label=f"a = {eps2.spacetime_config.metric_name}")
+    # plt.plot(r, W3, c = "b", label=f"a = {eps3.spacetime_config.metric_name}")
     # plt.plot(r, W4, c = "y", label=f"a = {eps4.spacetime_config.metric_name}")
 
     # N = 2000000 ## maximum number of steps (this will probably not be reached)

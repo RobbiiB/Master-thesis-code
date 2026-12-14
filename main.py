@@ -22,7 +22,6 @@ if __name__=="__main__":
 
     ## comment out the first set of """ to activate the corresponding block of code.   
     
-    
     #### calculating the density distribution ####
     """
     folder_path:str= "/Users/robin/Documents/Master thesis 1"
@@ -73,7 +72,6 @@ if __name__=="__main__":
             plt.clf()
     #"""        
 
-    
     #### Comparing metrics with Kerr ####
     """
     folder_path:str= "/Users/robin/Documents/Master thesis 1"
@@ -143,8 +141,6 @@ if __name__=="__main__":
     plt.savefig(fname=png_file_path)
     plt.show()
     #"""
-
-
 
     #### Fixed mass accretion disk ####
     """
@@ -371,7 +367,7 @@ if __name__=="__main__":
 
     #####
     # """
-    metric_names = ["Hay","Bar", "EB", "GCSV", "KS", "RN"]
+    metric_names = ["Kerr","Hay","Bar", "EB", "GCSV", "KS", "RN"]
 
     for m,metric_name in enumerate(metric_names):
 
@@ -415,32 +411,25 @@ if __name__=="__main__":
 
         for i,a in enumerate(a_span):
             # dd_kerr.update_params(a=a)
-            dd.update_params(a=a)
+            dd.update_params(a=-a) 
 
             t1 = time()
             for j,g_frac in enumerate(g_span):
                 
                 dd.update_params(g_max_frac = g_frac)
 
-                # W_kerr,coords = dd_kerr.W_raw(N=N)
 
                 W,coords = dd.W_raw(N=N,r_min=r_min,r_max=r_max)
                 
                 
-                W_max_args = argrelextrema(W[-1], np.greater)
-                W_min_args = argrelextrema(W[-1], np.less)
-                # print(W_max_args[-1][-1])
-                # print(W_min_args[-1][-1])
+                W_max_args = argrelextrema(W[-1], np.greater) #find the peaks of W at theta=pi/2
+                W_min_args = argrelextrema(W[-1], np.less) #find the valleys of W at theta=pi/2
 
+                r_cusp = coords[0][-1][W_max_args[-1][-1]] #
 
-                # r_cusp_kerr = coords[-1][np.argmax(W_kerr[-1])]
-                r_cusp = coords[0][-1][W_max_args[-1][-1]]
-                # print(np.argmax(W[-1]))
                 comp_dict[metric_name]["r_cusp"].append(r_cusp)
-                # print(np.shape((comp_dict[metric_name]["r_cusp"])))
-
-
-                # potential_range_kerr = np.max(W_kerr[-1]) - np.min(W_kerr[-1][np.argmax(W_kerr[-1]):])
+                
+                
                 potential_range = W[-1][W_max_args[-1][-1]]- np.min(W[-1][W_min_args[-1][-1]])
                 comp_dict[metric_name]["pot_diff"].append(potential_range)
                 # print(len(comp_dict[metric_name]["pot_diff"]))
@@ -490,7 +479,6 @@ if __name__=="__main__":
         
                 
     #"""
-
 
     ####
     # """
