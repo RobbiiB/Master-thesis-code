@@ -45,7 +45,7 @@ class Equipotential_surface():
 
         def binary_rms_search(r_range,target_ply:int=4,ply:int=0)->float:
             rms = (r_range[0]+r_range[1])/2
-            print(rms)
+            # print(rms)
             if ply==target_ply:
                 return rms
             self.update_params(rms=rms)

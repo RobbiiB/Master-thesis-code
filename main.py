@@ -411,12 +411,16 @@ if __name__=="__main__":
 
         for i,a in enumerate(a_span):
             # dd_kerr.update_params(a=a)
-            dd.update_params(a=-a) 
+            dd.update_params(a=-a) #added a minus sign
 
             t1 = time()
             for j,g_frac in enumerate(g_span):
                 
                 dd.update_params(g_max_frac = g_frac)
+
+                rms = dd.find_rms(r_min,r_max,15)
+                
+                dd.update_params(rms=rms)
 
 
                 W,coords = dd.W_raw(N=N,r_min=r_min,r_max=r_max)

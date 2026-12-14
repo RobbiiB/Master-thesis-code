@@ -227,6 +227,10 @@ class Density_distribution():
         L_i = A*sigma_boltz*T**4
 
         return np.sum(L_i)     
+    
+    def find_rms(self,r_min:float=3,r_max:float=10, target_ply:int=4)->float:
+        rms = self.eps.find_rms(r_min,r_max, target_ply)
+        return rms
 
     
         
