@@ -5,7 +5,7 @@ from functools import partial
 from matplotlib import pyplot as plt
 
 class Spacetime_config():
-    def __init__(self, metric_name:str, g_max_frac:float = 1, a:float=0.01, M:float = 1, L:str="const", omg:str = "const",rms:float=9):
+    def __init__(self, metric_name:str, g_max_frac:float = 1, a:float=0.01, M:float = 1, L:str="const", omg:str = "const",rms:float=9,rmb:float=6):
         self.metric_name: str = metric_name 
         self.M:float = M #mass of the black hole
         self.a:float = a*self.M #rotation parameter#
@@ -25,6 +25,7 @@ class Spacetime_config():
         #metric length parameter probably going to be of the order of the planck length#
 
         self.rms = rms*M
+        self.rmb = rmb*M
         
         if self.metric_name=="Kerr":
             self.g:float = 0
@@ -79,12 +80,19 @@ class Spacetime_config():
 
     def L(self,r,theta)->float:
         if self.L_type=="const":
+            L = (self.L_rms() + self.L_mb())/2
+            return L
+        elif self.L_type=="const_ms":
             L = self.L_rms()
+            return L
+        elif self.L_type=="const_mb":
+            L = self.L_mb()
             return L
         elif self.L_type=="Kepler":
             return self.L_kepler(r)
-        elif self.L_type=="Lei et all":
-            if r>9*self.M:
+        elif self.L_type=="Lei":
+        
+            if r>self.rms:
                 return self.L_kepler(r)
             else:
                 return self.L_rms()
@@ -103,6 +111,10 @@ class Spacetime_config():
     def L_rms(self)->float:
         rms = self.rms
         return self.L_kepler(rms)
+    
+    def L_mb(self)->float:
+        rmb = self.rmb
+        return self.L_kepler(rmb)
         
 
     def mass_func(self, r:float)->float:

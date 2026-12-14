@@ -231,6 +231,11 @@ class Density_distribution():
     def find_rms(self,r_min:float=3,r_max:float=10, target_ply:int=4)->float:
         rms = self.eps.find_rms(r_min,r_max, target_ply)
         return rms
+    
+    def find_rmb(self,r_min:float=3,r_max:float=10, target_ply:int=4)->float:
+        rmb = self.eps.find_rmb(r_min,r_max, target_ply)
+        return rmb
+
 
     
         

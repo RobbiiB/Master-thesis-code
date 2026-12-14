@@ -368,6 +368,8 @@ if __name__=="__main__":
     #####
     # """
     metric_names = ["Kerr","Hay","Bar", "EB", "GCSV", "KS", "RN"]
+    folder_path:str= "/Users/robin/Documents/Master thesis 1"
+    dpi = 300
 
     for m,metric_name in enumerate(metric_names):
 
@@ -379,10 +381,10 @@ if __name__=="__main__":
         N:int=1000
         gamma:float=5/3
         max_extension:float=25 #initial maximum extension of the accretion disk
-        target_M = [30,25,20,15,10,5] #Target accretion disk mass
+        target_M = [1,2,4,8] #Target accretion disk mass
         measure:str = "rest"
         r_min:float = 1.7 
-        r_max:float = 15
+        r_max:float = 30
 
         # dd_kerr = DenDist(metric_name="Kerr", g_max_frac=0,a=1,L_type=L_type) #initializing the density distribution object for the kerr metric
         dd=DenDist(metric_name=metric_name,g_max_frac=0,a=1,L_type=L_type) #initializing the density distribution object
@@ -394,6 +396,8 @@ if __name__=="__main__":
             with open(metric_comp_filename, "rt") as fp:
                 comp_dict:dict = json.load(fp)
             print("Loaded data from %s" % metric_comp_filename)
+            if comp_dict["g"]!=g_span:
+                comp_dict["g"] = g_span
         except:
             print("Could not read file, starting from scratch")
             comp_dict:dict = {}
@@ -414,37 +418,53 @@ if __name__=="__main__":
             dd.update_params(a=-a) #added a minus sign
 
             t1 = time()
+            if metric_name=="Kerr":
+                g_span=[0]
+
             for j,g_frac in enumerate(g_span):
                 
                 dd.update_params(g_max_frac = g_frac)
 
-                rms = dd.find_rms(r_min,r_max,15)
-                
-                dd.update_params(rms=rms)
+                rms = dd.find_rms(r_min,r_max,17)
+                rmb = dd.find_rmb(r_min,r_max,17)
+
+                dd.update_params(rms=rms, rmb=rmb)
 
 
-                W,coords = dd.W_raw(N=N,r_min=r_min,r_max=r_max)
+                # W,coords = dd.W_raw(N=N,r_min=r_min,r_max=r_max)
+                # plt.figure()
+                # plt.plot(coords[0][-1],W[-1])
                 
                 
-                W_max_args = argrelextrema(W[-1], np.greater) #find the peaks of W at theta=pi/2
-                W_min_args = argrelextrema(W[-1], np.less) #find the valleys of W at theta=pi/2
+                # W_max_args = argrelextrema(W[-1], np.greater) #find the peaks of W at theta=pi/2
+                # W_min_args = argrelextrema(W[-1], np.less) #find the valleys of W at theta=pi/2
 
-                r_cusp = coords[0][-1][W_max_args[-1][-1]] #
+                r_cusp = (rms+rmb)/2 #
+                # print(np.shape(r_cusp))
 
                 comp_dict[metric_name]["r_cusp"].append(r_cusp)
                 
+                W_cusp = dd.eps.W_raw(r_cusp,np.pi/2)
+                W_min = np.min(dd.eps.W_raw(np.linspace(r_cusp,r_max),np.pi/2))
                 
-                potential_range = W[-1][W_max_args[-1][-1]]- np.min(W[-1][W_min_args[-1][-1]])
+
+                potential_range = W_cusp - W_min
                 comp_dict[metric_name]["pot_diff"].append(potential_range)
                 # print(len(comp_dict[metric_name]["pot_diff"]))
                 
                 
                 for k,M in enumerate(target_M):
                     # rho_kerr,coords,_ = dd_kerr.rho_fixed_mass(target_M=M,N=N,gamma=gamma, measure="rest",W_coords=(W_kerr,coords))
-                    rho,coords,_ = dd.rho_fixed_mass(target_M=M,N=N,gamma=gamma, measure="rest")
-                    # plt.figure()
-                    # dd.plot_in_polar(data=rho,coords=coords,cmap="magma")
-                    # plt.plot()
+                    rho,coords,_ = dd.rho_fixed_mass(target_M=M,N=N,gamma=gamma, measure="rest",r_min=r_cusp,r_max=50) #increase r_min to prevent accretion and r_max to make all the plots possible
+                    
+                    if M==target_M[-1]:
+                        plt.figure()
+                        dd.plot_in_polar(data=rho,coords=coords,cmap="magma")
+                        plt.plot()
+                        png_file_path:str = path.join(folder_path,"figs","densities_with_constant_mass",f"{metric_name}_{a}_g_{round(g_frac,2)}_mass_{M}.png")
+                        plt.savefig(dpi = dpi, fname=png_file_path)
+                        plt.close()
+                    # plt.show()
                     
 
                     rho_max = np.max(rho)
@@ -496,12 +516,12 @@ if __name__=="__main__":
     with open(metric_comp_filename, "rt") as fp:
         comp_dict = json.load(fp)
     
-    metric_names:list = ["Hay", "Bar", "EB", "GCSV", "KS", "RN"]
+    metric_names:list = ["Hay"]#, "Bar", "EB", "GCSV", "KS", "RN"]
 
 
 
     a_span:list = comp_dict["a"][:-1]
-    g_span:list = np.linspace(0,1,40).tolist()#[0.2,0.4,0.6,0.8,1]
+    g_span:list = comp_dict["g"]
     # g_span:list = comp_dict["g"]
     target_Ms:list = comp_dict["M"]
 
@@ -514,6 +534,9 @@ if __name__=="__main__":
         return '#%02x%02x%02x' % (r, g, b)
 
     r_cusp_kerr = comp_dict["Kerr"]["r_cusp"]
+    print(np.shape(r_cusp_kerr))
+    print("###")
+    print(np.shape(comp_dict["Hay"]["r_cusp"]))
     pot_diff_kerr = comp_dict["Kerr"]["pot_diff"]
     rho_max_kerr = comp_dict["Kerr"]["rho_max"]
 
