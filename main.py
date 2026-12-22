@@ -366,8 +366,8 @@ if __name__=="__main__":
     # """
 
     #####
-    # """
-    metric_names = ["Kerr","Hay","Bar", "EB", "GCSV", "KS", "RN"]
+    """
+    metric_names = ["GCSV", "KS", "RN"]#["Kerr", "Hay", "Bar", "EB", 
     folder_path:str= "/Users/robin/Documents/Master thesis 1"
     dpi = 300
 
@@ -378,12 +378,12 @@ if __name__=="__main__":
 
         # metric_name:str="Bar" #metric name from ["Kerr", "Hay","Bar", "EB", "GCSV", "KS", "Zha", "RN"]
         L_type:str = "const"
-        N:int=1000
+        N:int=2000
         gamma:float=5/3
-        max_extension:float=25 #initial maximum extension of the accretion disk
+        # max_extension:float=25 #initial maximum extension of the accretion disk
         target_M = [1,2,4,8] #Target accretion disk mass
         measure:str = "rest"
-        r_min:float = 1.7 
+        r_min:float = 1
         r_max:float = 30
 
         # dd_kerr = DenDist(metric_name="Kerr", g_max_frac=0,a=1,L_type=L_type) #initializing the density distribution object for the kerr metric
@@ -424,11 +424,12 @@ if __name__=="__main__":
             for j,g_frac in enumerate(g_span):
                 
                 dd.update_params(g_max_frac = g_frac)
-
-                rms = dd.find_rms(r_min,r_max,17)
-                rmb = dd.find_rmb(r_min,r_max,17)
+                depth=30
+                rms = dd.find_rms(r_min,r_max,depth)
+                rmb = dd.find_rmb(r_min,r_max,depth)
 
                 dd.update_params(rms=rms, rmb=rmb)
+
 
 
                 # W,coords = dd.W_raw(N=N,r_min=r_min,r_max=r_max)
@@ -440,12 +441,12 @@ if __name__=="__main__":
                 # W_min_args = argrelextrema(W[-1], np.less) #find the valleys of W at theta=pi/2
 
                 r_cusp = (rms+rmb)/2 #
-                # print(np.shape(r_cusp))
+                # print(r_cusp)
 
                 comp_dict[metric_name]["r_cusp"].append(r_cusp)
                 
                 W_cusp = dd.eps.W_raw(r_cusp,np.pi/2)
-                W_min = np.min(dd.eps.W_raw(np.linspace(r_cusp,r_max),np.pi/2))
+                W_min = np.min(dd.eps.W_raw(np.linspace(r_cusp,r_max,num=N),np.pi/2))
                 
 
                 potential_range = W_cusp - W_min
@@ -472,6 +473,7 @@ if __name__=="__main__":
 
                     comp_dict[metric_name]["rho_max"].append(rho_max)
                     # print(len(comp_dict[metric_name]["rho_max"]))
+                
                 print(f"\t{(i*len(g_span)+j + 1)*100//(len(a_span)*len(g_span))}%")
             t2 = time()
             dt = t2-t1
@@ -516,7 +518,7 @@ if __name__=="__main__":
     with open(metric_comp_filename, "rt") as fp:
         comp_dict = json.load(fp)
     
-    metric_names:list = ["Hay"]#, "Bar", "EB", "GCSV", "KS", "RN"]
+    metric_names:list = ["Hay", "Bar", "EB", "GCSV", "KS", "RN"]
 
 
 
@@ -534,9 +536,9 @@ if __name__=="__main__":
         return '#%02x%02x%02x' % (r, g, b)
 
     r_cusp_kerr = comp_dict["Kerr"]["r_cusp"]
-    print(np.shape(r_cusp_kerr))
-    print("###")
-    print(np.shape(comp_dict["Hay"]["r_cusp"]))
+    # print(np.shape(r_cusp_kerr))
+    # print("###")
+    # print(np.shape(comp_dict["Hay"]["r_cusp"]))
     pot_diff_kerr = comp_dict["Kerr"]["pot_diff"]
     rho_max_kerr = comp_dict["Kerr"]["rho_max"]
 
